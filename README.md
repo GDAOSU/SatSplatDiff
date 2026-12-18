@@ -10,7 +10,7 @@ ISPRS Journal of Photogrammetry and Remote Sensing (accepted)
 
 - Project page: https://gdaosu.github.io/SatSplatDiff/
 - Paper: https://arxiv.org/abs/2606.27223
-- Interactive 3D viewer: https://gdaosu.github.io/satsplat_html/?satsplatdiff_ver=true
+- Interactive 3D viewer: https://satsplatdiff.pages.dev/?left=satsplat&right=satsplatdiff&ctx=google
 - Code: coming soon
 
 SatSplatDiff builds on [SatSplat](https://github.com/GDAOSU/SatSplat).

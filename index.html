@@ -1,285 +1,362 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SatSplatDiff</title>
-<meta name="description" content="SatSplatDiff: geometry-preserving generative refinement for high-fidelity satellite Gaussian Splatting. Shadow-cast renders condition a diffusion model so that facades gain detail while DSM accuracy is kept.">
-<meta property="og:title" content="SatSplatDiff: Geometry-preserving generative refinement for high-fidelity satellite Gaussian Splatting">
-<meta property="og:image" content="static/img/mosaic_jax164_167.jpg">
-<style>
-:root{color-scheme:dark;--bg:#000;--panel:#111214;--line:#26282c;--ink:#f4f5f7;--mute:#a4a8b0;--blue:#007aff;--amber:#ff9500}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
-a{color:#4da3ff}
-img{max-width:100%;height:auto;display:block}
-.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-h2{font-size:clamp(26px,3vw,36px);line-height:1.1;margin:0 0 14px;letter-spacing:-.3px}
-h3{font-size:19px;margin:0 0 6px}
-p{margin:0 0 14px;max-width:72ch}
-.lead{font-size:19px;color:var(--ink)}
-.mute{color:var(--mute)}
-.small{font-size:14px}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SatSplatDiff refines satellite Gaussian Splatting with a diffusion model while keeping the geometry, by casting geometrically computed shadows into every view before refinement.">
+  <meta name="keywords" content="SatSplatDiff, SatSplat, satellite photogrammetry, Gaussian Splatting, 2DGS, generative refinement, diffusion, digital surface model, remote sensing">
+  <meta property="og:title" content="SatSplatDiff: Geometry-preserving generative refinement for high-fidelity satellite Gaussian Splatting">
+  <meta property="og:description" content="Shadow-guided generative refinement for satellite Gaussian Splatting that improves visual fidelity while reducing geometric degradation.">
+  <meta property="og:image" content="https://gdaosu.github.io/SatSplatDiff/static/img/mosaic_jax164_167.jpg">
+  <meta property="og:url" content="https://gdaosu.github.io/SatSplatDiff/">
+  <link rel="canonical" href="https://gdaosu.github.io/SatSplatDiff/">
+  <meta property="og:type" content="website">
+  <meta name="citation_title" content="SatSplatDiff: Geometry-preserving generative refinement for high-fidelity satellite Gaussian Splatting">
+  <meta name="citation_author" content="Kim, Jiyong">
+  <meta name="citation_author" content="Song, Shuang">
+  <meta name="citation_author" content="Qin, Rongjun">
+  <meta name="citation_journal_title" content="ISPRS Journal of Photogrammetry and Remote Sensing">
+  <meta name="citation_publication_date" content="2026">
 
-.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
-.hero h1{font-size:clamp(40px,5.4vw,64px);line-height:1.02;margin:0;letter-spacing:-1px}
-.hero .sub{font-size:clamp(19px,1.8vw,23px);line-height:1.3;margin:10px 0 18px;font-weight:600}
-.venue{display:inline-block;font-size:14px;font-weight:700;color:var(--amber);margin-bottom:18px}
-.authors{font-size:18px;font-weight:700;margin:0 0 4px}
-.authors span{display:inline-block;margin-right:16px;white-space:nowrap}
-.aff{font-size:14px;color:var(--mute);margin:0}
-.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
-.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:14px;background:#1c1d20;border:1px solid #33363b;color:var(--ink);font-weight:700;font-size:15px;text-decoration:none}
-.btn:hover{background:#26282c}
-.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
-.btn.soon{color:var(--mute);cursor:default}
-.btn.soon b{font-size:12px;font-weight:800;color:#000;background:var(--amber);border-radius:8px;padding:2px 7px}
-.btn:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #4da3ff;outline-offset:2px}
-.heroimg figcaption{font-size:13px;color:var(--mute);margin-top:8px}
+  <title>SatSplatDiff: Geometry-preserving generative refinement for high-fidelity satellite Gaussian Splatting</title>
 
-.tldr{background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.tldr .wrap{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px)}
-.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:6px}
-.fig{background:#0b0c0e;border:1px solid var(--line);border-radius:14px;padding:16px}
-.fig b{display:block;font-size:clamp(30px,3.4vw,42px);line-height:1;color:var(--blue);margin-bottom:6px}
-.fig span{font-size:14px;color:var(--mute)}
-
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
-.step{border-top:3px solid #33363b;padding-top:12px}
-.step:last-child{border-top-color:var(--blue)}
-.step p{font-size:15px;color:var(--mute)}
-.overview{margin-top:26px;background:#fff;border-radius:14px;padding:clamp(8px,1.5vw,18px)}
-.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:22px}
-.strip figure{margin:0}
-.strip img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
-.strip figcaption{font-size:13px;color:var(--mute);margin-top:6px}
-
-.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
-.seg button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #33363b;background:#1c1d20;color:var(--ink);font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
-.cmp{position:relative;border-radius:14px;overflow:hidden;background:#0b0c0e;aspect-ratio:1400/997;user-select:none}
-.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cmp .top{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
-.cmp .bar{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;background:#fff;transform:translateX(-1px);pointer-events:none}
-.cmp .bar::after{content:"";position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5)}
-.cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
-.tag{position:absolute;top:12px;padding:6px 12px;border-radius:10px;background:rgba(0,0,0,.72);font-size:14px;font-weight:800;pointer-events:none}
-.tag.l{left:12px}.tag.r{right:12px;background:var(--blue)}
-.note{font-size:13px;color:var(--mute);margin-top:8px}
-
-.bars{display:grid;gap:8px;margin-top:4px}
-.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.6em;align-items:center;gap:10px;font-size:15px}
-.row .t{height:22px;background:#1c1d20;border-radius:6px;overflow:hidden}
-.row .f{height:100%;background:#4a4e55;border-radius:6px}
-.row.us{font-weight:800}.row.us .f{background:var(--blue)}
-.row .v{text-align:right;font-variant-numeric:tabular-nums}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px)}
-
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.pair figure{margin:0}
-.pair img{border-radius:10px}
-.pair figcaption{font-size:14px;color:var(--mute);margin-top:6px}
-.pair figcaption b{color:var(--ink)}
-
-.viewer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(90deg,#00244f,#004fae);border-radius:18px;padding:clamp(20px,3vw,32px)}
-.viewer p{margin:0;color:#dce9ff}
-pre{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;font-size:14px;line-height:1.5;margin:0}
-.copy{float:right}
-footer{border-top:1px solid var(--line)}
-.logos{display:flex;align-items:center;gap:28px;flex-wrap:wrap;margin-top:18px}
-.logos img{height:56px;width:auto}
-
-@media(max-width:900px){.hero,.tldr .wrap,.two{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.figs{grid-template-columns:minmax(0,1fr)}.strip,.pair{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:7em minmax(0,1fr) 3.2em;font-size:14px}}
-</style>
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="static/css/bulma.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="static/css/index.css">
+  <style>
+    .button.is-code[disabled] { opacity: 1; background: #5b6672; border-color: #5b6672; color: #fff; cursor: default; }
+    .hero-figure img, .result-figure img, .paired-figure img { height: auto; }
+    .stage-grid p { line-height: 1.6; }
+    .refine-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; margin-top: 1.25rem; }
+    .refine-strip img { width: 100%; height: auto; border-radius: 6px; border: 1px solid #d9e0e8; }
+    .refine-strip .caption { margin-top: 0.3rem; text-align: center; }
+    .qualitative-grid.six { grid-template-columns: 84px repeat(6, minmax(0, 1fr)); min-width: 820px; }
+    .qualitative-grid.six a { display: block; }
+    .qualitative-grid.six img { width: 100%; height: auto; aspect-ratio: 1400 / 997; object-fit: cover; }
+    .table-title { margin-top: 2rem; margin-bottom: 0.25rem !important; }
+    .results-table.narrow table { min-width: 520px; }
+    .results-table td, .results-table th { text-align: center; }
+    .results-table td:first-child, .results-table th[scope="row"] { text-align: left; }
+    .funding { color: #536171; font-size: 0.9rem; max-width: 760px; margin: 0 auto 0.75rem; }
+    @media screen and (max-width: 768px) {
+      .refine-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
 </head>
+
 <body>
+  <section class="hero">
+    <div class="hero-body">
+      <div class="container is-max-desktop">
+        <div class="columns is-centered">
+          <div class="column has-text-centered">
+            <h1 class="title is-1 publication-title">
+              SatSplatDiff: Geometry-preserving generative refinement for high-fidelity satellite Gaussian Splatting
+            </h1>
 
-<header class="band">
-  <div class="wrap hero">
-    <div>
-      <span class="venue">ISPRS Journal of Photogrammetry and Remote Sensing (accepted)</span>
-      <h1>SatSplatDiff</h1>
-      <p class="sub">Geometry-preserving generative refinement for high-fidelity satellite Gaussian Splatting</p>
-      <p class="authors"><span>Jiyong Kim<sup>1*</sup></span><span>Shuang Song<sup>1*</sup></span><span>Rongjun Qin<sup>1,2&dagger;</sup></span></p>
-      <p class="aff"><sup>1</sup>Department of Civil, Environmental and Geodetic Engineering, The Ohio State University</p>
-      <p class="aff"><sup>2</sup>Department of Electrical and Computer Engineering, The Ohio State University</p>
-      <p class="aff"><sup>*</sup>Equal contribution &nbsp; <sup>&dagger;</sup>Corresponding author</p>
-      <div class="btns">
-        <a class="btn primary" href="https://arxiv.org/abs/2606.27223">Paper (arXiv)</a>
-        <a class="btn" href="https://gdaosu.github.io/satsplat_html/?satsplatdiff_ver=true">Interactive 3D viewer</a>
-        <span class="btn soon" aria-disabled="true">Code <b>Coming soon</b></span>
+            <div class="is-size-5 publication-authors">
+              <span class="author-block">Jiyong Kim<sup>*</sup>,</span>
+              <span class="author-block">Shuang Song<sup>*</sup>,</span>
+              <span class="author-block">Rongjun Qin<sup>&dagger;</sup></span>
+            </div>
+
+            <div class="is-size-6 has-text-centered mt-2">
+              The Ohio State University<br>
+              Geospatial Data Analytics Laboratory<br>
+              <sup>*</sup> Equal contribution &nbsp; <sup>&dagger;</sup> Corresponding author
+            </div>
+
+            <div class="institution-logos">
+              <a href="https://ceg.osu.edu/" target="_blank" rel="noopener">
+                <img src="static/logos/osulogo.svg" alt="The Ohio State University logo">
+              </a>
+              <a href="https://u.osu.edu/qin.324/" target="_blank" rel="noopener">
+                <img class="lab-logo" src="static/logos/lab_logo.jpg" alt="Geospatial Data Analytics Laboratory logo">
+              </a>
+            </div>
+
+            <div class="is-size-5 mt-4">
+              ISPRS Journal of Photogrammetry and Remote Sensing (accepted)
+            </div>
+
+            <div class="publication-links mt-5">
+              <span class="link-block">
+                <a href="https://arxiv.org/abs/2606.27223" class="button is-normal is-rounded is-arxiv" target="_blank" rel="noopener">
+                  <span class="icon"><i class="ai ai-arxiv"></i></span>
+                  <span>arXiv</span>
+                </a>
+              </span>
+
+              <span class="link-block">
+                <a class="button is-normal is-rounded is-code" disabled aria-disabled="true">
+                  <span class="icon"><i class="fa-brands fa-github"></i></span>
+                  <span>Code (coming soon)</span>
+                </a>
+              </span>
+
+              <span class="link-block">
+                <a href="https://satsplatdiff.pages.dev/?left=satsplat&amp;right=satsplatdiff&amp;ctx=google" class="button is-normal is-rounded is-demo" target="_blank" rel="noopener">
+                  <span class="icon"><i class="fa-solid fa-cube"></i></span>
+                  <span>Interactive 3D Viewer</span>
+                </a>
+              </span>
+            </div>
+
+            <figure class="hero-figure">
+              <img src="static/img/mosaic_jax164_167.jpg" width="2400" height="1753" alt="Oblique view of a SatSplatDiff reconstruction of downtown Jacksonville built from the adjacent DFC2019 tiles JAX-164, JAX-165 and JAX-167">
+              <figcaption class="caption">
+                Downtown Jacksonville reconstructed from multi-date satellite images only. Tiles JAX-164, JAX-165 and JAX-167 are reconstructed independently and merged along their shared boundaries.
+              </figcaption>
+            </figure>
+          </div>
+        </div>
       </div>
     </div>
-    <figure class="heroimg" style="margin:0">
-      <img src="static/img/mosaic_jax164_167.jpg" alt="Oblique view of a SatSplatDiff reconstruction of downtown Jacksonville, built from the adjacent DFC2019 tiles JAX-164, JAX-165 and JAX-167" width="2400" height="1753">
-      <figcaption>Downtown Jacksonville reconstructed from multi-date satellite images only. Tiles JAX-164, JAX-165 and JAX-167 are reconstructed independently and merged along their shared boundaries.</figcaption>
-    </figure>
-  </div>
-</header>
+  </section>
 
-<section class="band tldr">
-  <div class="wrap">
-    <div>
-      <h2>Shadow-cast inputs keep refinement tied to the geometry</h2>
-      <p class="lead">Satellite images see roofs well and facades barely. Diffusion models can fill in the missing appearance, but each refined view drifts on its own and the geometry degrades. SatSplatDiff casts geometrically computed shadows into every rendered view before refinement, so the refined images stay tied to the reconstructed surface.</p>
-      <p class="mute">Gaussian Splatting has been recently explored for satellite 3D reconstruction, demonstrating flexibility and efficiency in representing radiometrically diverse satellite scenes. However, the limited top viewpoint of satellite imagery results in insufficient supervision on building facades, leaving surface holes and degraded visual fidelity. Generative refinement, which leverages pretrained generative priors to iteratively refine and update the rendered images used as supervision targets, has recently been investigated to improve the visual fidelity of Gaussian-rendered images. However, since these models refine each view independently, the resulting images can generate hallucinations and break photo-consistency, leading to geometric degradation. To address these limitations, we propose SatSplatDiff, which aims to minimize geometric degradation prevalent in generative refinement. Building on photogrammetric digital surface model (DSM) initialization and 2DGS-based shadow casting established in our prior work SatSplat, we first introduce monocular depth supervision and multi-scale geometric refinement to establish a geometrically accurate and well-regularized surface representation. We then apply shadow-guided generative refinement, where calculated shadow maps guide the Gaussians to maintain consistency with the underlying geometry, improving visual fidelity while reducing geometric degradation. Extensive evaluations on the MVS3DM and DFC2019 datasets demonstrate state-of-the-art performance, reducing geometric MAE<sub>reg</sub> by up to 13.4% and improving visual fidelity (FID-CLIP) by 28%&ndash;45% over existing baselines.</p>
-    </div>
-    <div>
-      <div class="figs" style="grid-template-columns:minmax(0,1fr)">
-        <div class="fig"><b>1.19 m</b><span>Mean MAE<sub>reg</sub> over JAX, OMA and MVS3DM, lowest of all compared methods (SatSplat 1.31 m, EOGS 1.60 m)</span></div>
-        <div class="fig"><b>13.4%</b><span>Lower MAE<sub>reg</sub> than the second-best method on the seven JAX tiles</span></div>
-        <div class="fig"><b>28&ndash;45%</b><span>Lower FID-CLIP than the second-best method against Google Earth reference views</span></div>
+  <section class="section hero is-light">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered has-text-centered">
+        <div class="column is-four-fifths">
+          <h2 class="title is-3">Abstract</h2>
+          <div class="content has-text-justified">
+            <p>
+              Gaussian Splatting has been recently explored for satellite 3D reconstruction, demonstrating flexibility and efficiency in representing radiometrically diverse satellite scenes. However, the limited top viewpoint of satellite imagery results in insufficient supervision on building facades, leaving surface holes and degraded visual fidelity. Generative refinement, which leverages pretrained generative priors to iteratively refine and update the rendered images used as supervision targets, has recently been investigated to improve the visual fidelity of Gaussian-rendered images. However, since these models refine each view independently, the resulting images can generate hallucinations and break photo-consistency, leading to geometric degradation.
+            </p>
+            <p>
+              To address these limitations, we propose <strong>SatSplatDiff</strong>, which aims to minimize geometric degradation prevalent in generative refinement. Building on photogrammetric digital surface model (DSM) initialization and 2DGS-based shadow casting established in our prior work <a href="https://gdaosu.github.io/SatSplat/" target="_blank" rel="noopener">SatSplat</a>, we first introduce monocular depth supervision and multi-scale geometric refinement to establish a geometrically accurate and well-regularized surface representation. We then apply shadow-guided generative refinement, where calculated shadow maps guide the Gaussians to maintain consistency with the underlying geometry, improving visual fidelity while reducing geometric degradation.
+            </p>
+            <p>
+              Extensive evaluations on the MVS3DM and DFC2019 datasets demonstrate state-of-the-art performance, reducing geometric MAE<sub>reg</sub> by up to <strong>13.4%</strong> and improving visual fidelity (FID-CLIP) by <strong>28%&ndash;45%</strong> over existing baselines.
+            </p>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<section class="band" id="method">
-  <div class="wrap">
-    <h2>Method</h2>
-    <p>SatSplatDiff builds on <a href="https://github.com/GDAOSU/SatSplat">SatSplat</a> and runs in three stages.</p>
-    <div class="steps">
-      <div class="step"><h3>1. Photogrammetric initialization</h3><p>Bundle adjustment refines the RPC cameras. A DSM from classical stereo matching seeds the 2D Gaussians, with denser sampling where the surface changes quickly, such as roof edges.</p></div>
-      <div class="step"><h3>2. Geometric optimization</h3><p>Monocular depth supervision stabilizes the first 3,000 iterations. Multi-scale geometric refinement renders the scene through extra zoomed and tilted affine cameras so that facades receive geometric gradients. Revised densification fills them.</p></div>
-      <div class="step"><h3>3. Shadow-guided generative refinement</h3><p>180 novel views per round are rendered with shadows cast from randomly sampled sun positions. FLUX.2 [klein] refines them, and the Gaussians are retrained on the refined views mixed with the original satellite images, for five rounds.</p></div>
+  <section class="section">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Method</h2>
+      <figure class="result-figure">
+        <img src="static/img/overview.jpg" width="2200" height="1573" loading="lazy" alt="Pipeline overview: photogrammetric initialization, geometric optimization with multi-scale refinement and monocular depth supervision, and shadow-guided generative refinement">
+      </figure>
+      <div class="columns is-variable is-5 stage-grid mt-5">
+        <div class="column">
+          <h3 class="title is-5">1. Photogrammetric Initialization</h3>
+          <p>Bundle adjustment refines the RPC cameras. A DSM from classical stereo matching seeds the 2D Gaussians, with denser sampling where the surface changes quickly, such as roof edges.</p>
+        </div>
+        <div class="column">
+          <h3 class="title is-5">2. Geometric Optimization</h3>
+          <p>Monocular depth supervision stabilizes the first 3,000 iterations. Multi-scale geometric refinement renders the scene through extra zoomed and tilted affine cameras so that facades receive geometric gradients. Revised densification fills them.</p>
+        </div>
+        <div class="column">
+          <h3 class="title is-5">3. Shadow-guided Generative Refinement</h3>
+          <p>Each round renders 180 novel views with shadows cast from randomly sampled sun positions. FLUX.2 [klein] refines them, and the Gaussians are retrained on the refined views mixed with the original satellite images, for five rounds.</p>
+        </div>
+      </div>
+      <div class="refine-strip">
+        <figure><img src="static/img/refine/rendered_albedo.jpg" loading="lazy" alt="Rendered albedo"><figcaption class="caption">Rendered albedo</figcaption></figure>
+        <figure><img src="static/img/refine/shadow_casted_albedo.jpg" loading="lazy" alt="Shadow-cast render"><figcaption class="caption">Shadow-cast render (diffusion input)</figcaption></figure>
+        <figure><img src="static/img/refine/refined_albedo.jpg" loading="lazy" alt="Refined albedo"><figcaption class="caption">Refined albedo</figcaption></figure>
+        <figure><img src="static/img/refine/refined_shadow_casted_albedo.jpg" loading="lazy" alt="Refined shadow-cast image"><figcaption class="caption">Refined image, shadow layout kept</figcaption></figure>
+      </div>
     </div>
-    <img class="overview" src="static/img/overview.jpg" alt="Pipeline overview: photogrammetric initialization, geometric optimization with multi-scale refinement and monocular depth, and shadow-guided generative refinement" loading="lazy" width="2200" height="1573">
-    <div class="strip">
-      <figure><img src="static/img/refine/rendered_albedo.jpg" alt="Rendered albedo" loading="lazy"><figcaption>Rendered albedo</figcaption></figure>
-      <figure><img src="static/img/refine/shadow_casted_albedo.jpg" alt="Shadow-cast render" loading="lazy"><figcaption>Shadow-cast render (diffusion input)</figcaption></figure>
-      <figure><img src="static/img/refine/refined_albedo.jpg" alt="Refined albedo" loading="lazy"><figcaption>Refined albedo</figcaption></figure>
-      <figure><img src="static/img/refine/refined_shadow_casted_albedo.jpg" alt="Refined shadow-cast image" loading="lazy"><figcaption>Refined image, shadow layout kept</figcaption></figure>
-    </div>
-  </div>
-</section>
+  </section>
 
-<section class="band tldr" id="results">
-  <div class="wrap" style="display:block">
-    <h2>Oblique views against Google Earth</h2>
-    <p>Drag the slider. The right side is SatSplatDiff. The left side is the method chosen below, rendered from the same oblique camera.</p>
-    <div class="seg" id="sites" role="group" aria-label="Site"></div>
-    <div class="seg" id="methods" role="group" aria-label="Compared method"></div>
-    <div class="cmp" id="cmp" style="--x:50%">
-      <img id="imgR" src="static/img/compare/jax_214_ours.jpg" alt="SatSplatDiff render">
-      <img id="imgL" class="top" src="static/img/compare/jax_214_skyfall-gs.jpg" alt="Compared method render">
-      <span class="tag l" id="tagL">Skyfall-GS</span><span class="tag r">SatSplatDiff</span>
-      <div class="bar"></div>
-      <input id="slider" type="range" min="0" max="100" value="50" aria-label="Comparison slider">
-    </div>
-    <p class="note">Yellow boxes mark regions discussed in the paper. Google Earth views are reference imagery from Google Earth Studio (&copy; Google) and are used only for evaluation, never for training.</p>
-  </div>
-</section>
+  <section class="section hero is-light">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Results</h2>
+      <p class="subtitle has-text-centered">
+        Geometry on DFC2019 (JAX and OMA) and MVS3DM, and visual fidelity against Google Earth reference views.
+      </p>
 
-<section class="band" id="numbers">
-  <div class="wrap two">
-    <div>
-      <h2>Geometry</h2>
-      <p class="mute small">MAE<sub>reg</sub> (m) of the nadir DSM against LiDAR, lower is better. Errors clipped at 10 m, water excluded.</p>
-      <div class="seg" id="geoRegion" role="group" aria-label="Region"></div>
-      <div class="seg" id="geoSet" role="group" aria-label="Dataset"></div>
-      <div class="bars" id="geoBars"></div>
-    </div>
-    <div>
-      <h2>Appearance</h2>
-      <p class="mute small">FID-CLIP against Google Earth reference views, lower is better.</p>
-      <div class="seg" id="visSet" role="group" aria-label="Dataset"></div>
-      <div class="bars" id="visBars"></div>
-      <p class="note">JAX renders of Sat-NeRF, EOGS, Mip-Splatting and Skyfall-GS are taken from Skyfall-GS. Sat-NeRF results exist for JAX only.</p>
-    </div>
-  </div>
-</section>
+      <div class="metric-strip">
+        <div class="metric">
+          <div class="value">1.19 m</div>
+          <div class="label">Lowest mean MAE<sub>reg</sub>, full scene</div>
+        </div>
+        <div class="metric">
+          <div class="value">0.96 m</div>
+          <div class="label">Lowest mean MAE<sub>reg</sub>, buildings</div>
+        </div>
+        <div class="metric">
+          <div class="value">13.4%</div>
+          <div class="label">Lower MAE<sub>reg</sub> than the second-best method on JAX</div>
+        </div>
+        <div class="metric">
+          <div class="value">28&ndash;45%</div>
+          <div class="label">Lower FID-CLIP than the second-best method</div>
+        </div>
+      </div>
 
-<section class="band tldr" id="shadow">
-  <div class="wrap" style="display:block">
-    <h2>Without shadows, refinement breaks the surface</h2>
-    <p>Same refinement on JAX-214, with and without shadow casting in the diffusion input. Top row are renders, bottom row are the reconstructed surfaces.</p>
-    <div class="pair">
-      <figure><img src="static/img/shadow/jax_214_noshadow_render.jpg" alt="Render without shadow guidance" loading="lazy"><figcaption><b>Without shadow guidance</b></figcaption></figure>
-      <figure><img src="static/img/shadow/jax_214_shadow_render.jpg" alt="Render with shadow guidance" loading="lazy"><figcaption><b>With shadow guidance</b></figcaption></figure>
-      <figure><img src="static/img/shadow/jax_214_noshadow.jpg" alt="Surface without shadow guidance" loading="lazy"><figcaption>Surface collapse at the facade</figcaption></figure>
-      <figure><img src="static/img/shadow/jax_214_shadow.jpg" alt="Surface with shadow guidance" loading="lazy"><figcaption>Collapse largely resolved</figcaption></figure>
-    </div>
-    <p class="note">On four JAX tiles over five diffusion seeds, shadow guidance lowers MAE<sub>reg</sub> from 1.282 m to 1.243 m, and the shadows found in the refined images match the cast shadows with an IoU of 0.754, against 0.064 without guidance.</p>
-  </div>
-</section>
+      <h3 class="title is-5 has-text-centered table-title">Geometry: MAE<sub>reg</sub> (m)</h3>
+      <div class="results-table">
+        <table class="table is-bordered is-striped is-hoverable is-fullwidth">
+          <thead>
+            <tr>
+              <th rowspan="2">Method</th>
+              <th colspan="4">Full Scene</th>
+              <th colspan="4">Buildings</th>
+            </tr>
+            <tr>
+              <th>JAX</th><th>OMA</th><th>MVS3DM</th><th>Mean</th>
+              <th>JAX</th><th>OMA</th><th>MVS3DM</th><th>Mean</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>ASP</td><td>1.98</td><td>1.04</td><td>2.17</td><td>1.73</td><td>1.56</td><td>2.57</td><td>1.92</td><td>2.01</td></tr>
+            <tr><td>SAT-NGP</td><td>2.88</td><td>2.03</td><td>4.12</td><td>3.01</td><td>3.06</td><td>4.00</td><td>5.16</td><td>4.07</td></tr>
+            <tr><td>EOGS</td><td>1.49</td><td>1.52</td><td>1.78</td><td>1.60</td><td><u>0.93</u></td><td>2.47</td><td>1.29</td><td>1.56</td></tr>
+            <tr><td>Skyfall-GS</td><td>1.85</td><td>1.42</td><td>2.56</td><td>1.94</td><td>1.45</td><td>1.95</td><td>2.12</td><td>1.84</td></tr>
+            <tr><td>SatSplat</td><td><u>1.42</u></td><td><u>0.75</u></td><td><u>1.76</u></td><td><u>1.31</u></td><td>0.97</td><td><u>1.17</u></td><td><u>1.28</u></td><td><u>1.14</u></td></tr>
+            <tr class="ours-row"><th scope="row">SatSplatDiff (Ours)</th><td><strong>1.23</strong></td><td><strong>0.67</strong></td><td><strong>1.68</strong></td><td><strong>1.19</strong></td><td><strong>0.81</strong></td><td><strong>0.82</strong></td><td><strong>1.25</strong></td><td><strong>0.96</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">Registered mean absolute error of the nadir DSM against LiDAR. Errors are clipped at 10 m and water is excluded. JAX covers seven DFC2019 tiles. Lower is better. The best and second-best results in each column are <strong>bold</strong> and <u>underlined</u>, respectively.</p>
 
-<section class="band" id="large">
-  <div class="wrap">
-    <h2>Adjacent tiles</h2>
-    <p>JAX-214 and JAX-260 reconstructed independently and merged. Across the JAX-164/165/167 seams, the median height difference between neighbouring tiles is 0.48 m.</p>
-    <img src="static/img/mosaic_jax214_260.jpg" alt="Merged reconstruction of JAX-214 and JAX-260" loading="lazy" width="2400" height="908" style="border-radius:14px">
-    <div class="viewer" style="margin-top:28px">
-      <div><h3>Explore the reconstructions in 3D</h3><p>Step through photogrammetric initialization, geometric optimization and generative refinement, and compare with Skyfall-GS, in the browser.</p></div>
-      <a class="btn primary" href="https://gdaosu.github.io/satsplat_html/?satsplatdiff_ver=true">Open the viewer</a>
-    </div>
-  </div>
-</section>
+      <h3 class="title is-5 has-text-centered table-title">Visual Fidelity: FID-CLIP</h3>
+      <div class="results-table narrow">
+        <table class="table is-bordered is-striped is-hoverable is-fullwidth">
+          <thead>
+            <tr><th>Method</th><th>JAX</th><th>OMA</th><th>MVS3DM</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Sat-NeRF</td><td>86.90</td><td>&ndash;</td><td>&ndash;</td></tr>
+            <tr><td>EOGS</td><td>87.47</td><td>70.56</td><td>86.26</td></tr>
+            <tr><td>Mip-Splatting</td><td>86.94</td><td>90.10</td><td>88.20</td></tr>
+            <tr><td>SatSplat</td><td>70.44</td><td>76.45</td><td>82.09</td></tr>
+            <tr><td>Skyfall-GS</td><td><u>27.06</u></td><td><u>26.31</u></td><td><u>53.72</u></td></tr>
+            <tr class="ours-row"><th scope="row">SatSplatDiff (Ours)</th><td><strong>19.50</strong></td><td><strong>19.06</strong></td><td><strong>29.50</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">FID-CLIP against Google Earth reference views. JAX covers four DFC2019 tiles. Lower is better. JAX renders of Sat-NeRF, EOGS, Mip-Splatting and Skyfall-GS are taken from Skyfall-GS. Sat-NeRF results exist for JAX only.</p>
 
-<section class="band tldr" id="bibtex">
-  <div class="wrap" style="display:block">
-    <h2>Citation</h2>
-    <button class="btn copy" id="copy" type="button">Copy</button>
-<pre id="bib">@article{kim2026satsplatdiff,
-  title   = {SatSplatDiff: Geometry-preserving generative refinement for high-fidelity satellite Gaussian Splatting},
+      <h3 class="title is-4 has-text-centered mt-6">Qualitative Comparison</h3>
+      <p class="subtitle has-text-centered">
+        Oblique renders from the same camera on DFC2019 and MVS3DM. Click an image to open it at full size.
+      </p>
+
+      <div class="qualitative-wrap">
+        <div class="qualitative-grid six" id="qual-grid">
+          <div></div>
+          <div class="qual-header">(a)<br>Google Earth</div>
+          <div class="qual-header">(b)<br>Mip-Splatting</div>
+          <div class="qual-header">(c)<br>EOGS</div>
+          <div class="qual-header">(d)<br>SatSplat</div>
+          <div class="qual-header">(e)<br>Skyfall-GS</div>
+          <div class="qual-header">(f)<br>SatSplatDiff</div>
+        </div>
+      </div>
+
+      <p class="caption">
+        Yellow boxes mark regions discussed in the paper. Google Earth views are reference imagery from Google Earth Studio (&copy; Google) and are used only for evaluation, never for training.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Shadow-guided Refinement</h2>
+      <div class="paired-figure">
+        <div>
+          <div class="image-label">Without shadow guidance</div>
+          <img src="static/img/shadow/jax_214_noshadow_render.jpg" width="1200" height="927" loading="lazy" alt="JAX-214 render after refinement without shadow guidance">
+        </div>
+        <div>
+          <div class="image-label">With shadow guidance</div>
+          <img src="static/img/shadow/jax_214_shadow_render.jpg" width="1200" height="927" loading="lazy" alt="JAX-214 render after refinement with shadow guidance">
+        </div>
+        <div>
+          <div class="image-label">Without shadow guidance, surface</div>
+          <img src="static/img/shadow/jax_214_noshadow.jpg" width="1200" height="927" loading="lazy" alt="JAX-214 surface after refinement without shadow guidance">
+        </div>
+        <div>
+          <div class="image-label">With shadow guidance, surface</div>
+          <img src="static/img/shadow/jax_214_shadow.jpg" width="1200" height="927" loading="lazy" alt="JAX-214 surface after refinement with shadow guidance">
+        </div>
+      </div>
+      <p class="caption">
+        The same refinement on JAX-214 with and without shadow casting in the diffusion input. Without guidance the surface collapses at the facade. On four JAX tiles over five diffusion seeds, shadow guidance lowers MAE<sub>reg</sub> from 1.282 m to 1.243 m, and the shadows in the refined images match the cast shadows with an IoU of 0.754, against 0.064 without guidance.
+      </p>
+    </div>
+  </section>
+
+  <section class="section hero is-light section-divider">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Adjacent Tiles</h2>
+      <figure class="result-figure">
+        <img src="static/img/mosaic_jax214_260.jpg" width="2400" height="908" loading="lazy" alt="Merged reconstruction of the adjacent tiles JAX-214 and JAX-260">
+        <figcaption class="caption">
+          JAX-214 and JAX-260 reconstructed independently and merged. Across the JAX-164/165/167 seams, the median height difference between neighbouring tiles is 0.48 m.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Interactive 3D Viewer and Code</h2>
+      <div class="content">
+        <p>The interactive viewer shows the reconstructions in 3D in the browser and compares SatSplat and SatSplatDiff on the same scenes. The code will be released in this repository.</p>
+        <p class="has-text-centered">
+          <a href="https://satsplatdiff.pages.dev/?left=satsplat&amp;right=satsplatdiff&amp;ctx=google" target="_blank" rel="noopener">Open the interactive 3D viewer</a> &middot;
+          <a href="https://github.com/GDAOSU/SatSplat" target="_blank" rel="noopener">SatSplat code</a>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section hero is-light section-divider" id="citation">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Citation</h2>
+      <p class="has-text-centered mb-4">If you use SatSplatDiff in your research, please cite the ISPRS Journal article.</p>
+      <pre><code>@article{kim2026satsplatdiff,
+  title   = {{SatSplatDiff}: Geometry-preserving generative refinement for high-fidelity satellite Gaussian Splatting},
   author  = {Kim, Jiyong and Song, Shuang and Qin, Rongjun},
   journal = {ISPRS Journal of Photogrammetry and Remote Sensing},
   year    = {2026}
-}</pre>
-  </div>
-</section>
-
-<footer class="band">
-  <div class="wrap">
-    <p class="small mute">This work is supported by the Intelligence Advanced Research Projects Activity (IARPA) via Department of Interior/Interior Business Center (DOI/IBC) contract number 140D0423C0075, the Office of Naval Research (Award No. N000142312670) and the U.S. National Science Foundation (Award No. 2331104).</p>
-    <div class="logos">
-      <img src="static/img/TheOhioStateUniversity-REV2-Horiz-RGBHEX.png" alt="The Ohio State University">
-      <img src="static/img/qinlab_white_400x400.png" alt="Geospatial Data Analytics Lab">
+}</code></pre>
+      <p class="has-text-centered mt-4">
+        <a href="static/satsplatdiff.bib" download="satsplatdiff.bib">Download BibTeX</a>
+      </p>
     </div>
-  </div>
-</footer>
+  </section>
 
-<script>
-{
-const SITES=[["jax_068","JAX-068"],["jax_214","JAX-214"],["jax_260","JAX-260"],["oma_203","OMA-203"],["oma_212","OMA-212"],["oma_315","OMA-315"],["iarpa_001","MVS3DM-001"],["iarpa_002","MVS3DM-002"],["iarpa_003","MVS3DM-003"]];
-const METHODS=[["google_earth","Google Earth"],["skyfall-gs","Skyfall-GS"],["satsplat","SatSplat"],["eogs","EOGS"],["mip-splatting","Mip-Splatting"]];
-const st={site:"jax_214",method:"skyfall-gs",region:"full",geo:3,vis:0};
-const $=id=>document.getElementById(id);
+  <footer class="footer">
+    <div class="container is-max-desktop">
+      <div class="content has-text-centered">
+        <p class="funding">
+          This work is supported by the Intelligence Advanced Research Projects Activity (IARPA) via Department of Interior/Interior Business Center (DOI/IBC) contract number 140D0423C0075, the Office of Naval Research (Award No. N000142312670) and the U.S. National Science Foundation (Award No. 2331104).
+        </p>
+        <p>
+          Built by the Geospatial Data Analytics Laboratory at The Ohio State University.
+          Page style adapted from the Academic Project Page Template.
+        </p>
+      </div>
+    </div>
+  </footer>
 
-function seg(el,items,cur,on){
-  el.innerHTML=items.map(([k,l])=>`<button type="button" data-k="${k}" aria-pressed="${String(k)===String(cur)}">${l}</button>`).join("");
-  el.onclick=e=>{const b=e.target.closest("button");if(!b)return;for(const x of el.children)x.setAttribute("aria-pressed",x===b);on(b.dataset.k)};
-}
-function cmp(){
-  $("imgR").src=`static/img/compare/${st.site}_ours.jpg`;
-  $("imgL").src=`static/img/compare/${st.site}_${st.method}.jpg`;
-  $("tagL").textContent=METHODS.find(m=>m[0]===st.method)[1];
-}
-seg($("sites"),SITES,st.site,k=>{st.site=k;cmp()});
-seg($("methods"),METHODS,st.method,k=>{st.method=k;cmp()});
-$("slider").oninput=e=>$("cmp").style.setProperty("--x",e.target.value+"%");
-
-const GEO_SETS=["JAX7T","OMA","MVS3DM","Mean"];
-const GEO={full:[["ASP",[1.98,1.04,2.17,1.73]],["SAT-NGP",[2.88,2.03,4.12,3.01]],["EOGS",[1.49,1.52,1.78,1.60]],["Skyfall-GS",[1.85,1.42,2.56,1.94]],["SatSplat",[1.42,0.75,1.76,1.31]],["SatSplatDiff",[1.23,0.67,1.68,1.19]]],
-  bldg:[["ASP",[1.56,2.57,1.92,2.01]],["SAT-NGP",[3.06,4.00,5.16,4.07]],["EOGS",[0.93,2.47,1.29,1.56]],["Skyfall-GS",[1.45,1.95,2.12,1.84]],["SatSplat",[0.97,1.17,1.28,1.14]],["SatSplatDiff",[0.81,0.82,1.25,0.96]]]};
-const VIS_SETS=["JAX4T","OMA","MVS3DM"];
-const VIS=[["Sat-NeRF",[86.90,null,null]],["EOGS",[87.47,70.56,86.26]],["Mip-Splatting",[86.94,90.10,88.20]],["SatSplat",[70.44,76.45,82.09]],["Skyfall-GS",[27.06,26.31,53.72]],["SatSplatDiff",[19.50,19.06,29.50]]];
-
-function bars(el,rows,i,dp){
-  const r=rows.filter(x=>x[1][i]!=null),mx=Math.max(...r.map(x=>x[1][i]));
-  el.innerHTML=r.map(([n,v])=>`<div class="row${n==="SatSplatDiff"?" us":""}"><span>${n}</span><div class="t"><div class="f" style="width:${(v[i]/mx*100).toFixed(1)}%"></div></div><span class="v">${v[i].toFixed(dp)}</span></div>`).join("");
-}
-const geo=()=>bars($("geoBars"),GEO[st.region],st.geo,2);
-const vis=()=>bars($("visBars"),VIS,st.vis,2);
-seg($("geoRegion"),[["full","Full scene"],["bldg","Buildings"]],st.region,k=>{st.region=k;geo()});
-seg($("geoSet"),GEO_SETS.map((s,i)=>[i,s]),st.geo,k=>{st.geo=+k;geo()});
-seg($("visSet"),VIS_SETS.map((s,i)=>[i,s]),st.vis,k=>{st.vis=+k;vis()});
-geo();vis();
-
-$("copy").onclick=()=>navigator.clipboard.writeText($("bib").textContent).then(()=>{$("copy").textContent="Copied";setTimeout(()=>$("copy").textContent="Copy",1500)});
-}
-</script>
+  <script>
+    {
+      const SITES = [["jax_068", "JAX-068"], ["jax_214", "JAX-214"], ["jax_260", "JAX-260"], ["oma_203", "OMA-203"], ["oma_212", "OMA-212"], ["oma_315", "OMA-315"], ["iarpa_001", "MVS3DM-001"], ["iarpa_002", "MVS3DM-002"], ["iarpa_003", "MVS3DM-003"]];
+      const METHODS = [["google_earth", "Google Earth"], ["mip-splatting", "Mip-Splatting"], ["eogs", "EOGS"], ["satsplat", "SatSplat"], ["skyfall-gs", "Skyfall-GS"], ["ours", "SatSplatDiff"]];
+      const grid = document.getElementById("qual-grid");
+      for (const [site, label] of SITES) {
+        let html = `<div class="site-label">${label}</div>`;
+        for (const [m, name] of METHODS) {
+          const src = `static/img/compare/${site}_${m}.jpg`;
+          html += `<a href="${src}" target="_blank" rel="noopener"><img${m === "ours" ? ' class="ours-cell"' : ""} src="${src}" loading="lazy" alt="${label} ${name}"></a>`;
+        }
+        grid.insertAdjacentHTML("beforeend", html);
+      }
+    }
+  </script>
 </body>
+
 </html>
