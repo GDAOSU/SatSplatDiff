@@ -8,7 +8,7 @@
   <meta name="keywords" content="SatSplatDiff, SatSplat, satellite photogrammetry, Gaussian Splatting, 2DGS, generative refinement, diffusion, digital surface model, remote sensing">
   <meta property="og:title" content="SatSplatDiff: Geometry-preserving generative refinement for high-fidelity satellite Gaussian Splatting">
   <meta property="og:description" content="Shadow-guided generative refinement for satellite Gaussian Splatting that improves visual fidelity while reducing geometric degradation.">
-  <meta property="og:image" content="https://gdaosu.github.io/SatSplatDiff/static/img/mosaic_jax164_167.jpg">
+  <meta property="og:image" content="https://gdaosu.github.io/SatSplatDiff/static/img/hero_3d_jax165.jpg">
   <meta property="og:url" content="https://gdaosu.github.io/SatSplatDiff/">
   <link rel="canonical" href="https://gdaosu.github.io/SatSplatDiff/">
   <meta property="og:type" content="website">
@@ -30,6 +30,15 @@
     .button.is-code[disabled] { opacity: 1; background: #5b6672; border-color: #5b6672; color: #fff; cursor: default; }
     .hero-figure img, .result-figure img, .paired-figure img { height: auto; }
     .hero-figure { max-width: 620px; margin-left: auto; margin-right: auto; }
+    .hero-3d { position: relative; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; border: 1px solid #d9e0e8;
+      box-shadow: 0 10px 30px rgba(18, 31, 46, 0.08); background: #000; cursor: pointer; }
+    .hero-figure .hero-3d img { width: 100%; height: 100%; object-fit: cover; display: block; border: 0; border-radius: 0; box-shadow: none; }
+    .hero-3d iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .hero-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 0.4rem;
+      background: rgba(15, 93, 110, 0.92); color: #fff; border: 0; border-radius: 999px; padding: 0.65rem 1.25rem; font-size: 1.05rem;
+      font-family: "Google Sans", "Noto Sans", Arial, sans-serif; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); }
+    .hero-3d:hover .hero-play { background: #0f5d6e; }
+    .mosaic-figure + .mosaic-figure { margin-top: 2rem; }
     .overview-figure { max-width: 720px; margin-left: auto; margin-right: auto; }
     .stage-grid p { line-height: 1.6; }
     .refine-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; margin-top: 1.25rem; }
@@ -100,7 +109,7 @@
               </span>
 
               <span class="link-block">
-                <a href="https://satsplatdiff.pages.dev/?left=satsplat&amp;right=satsplatdiff&amp;ctx=google" class="button is-normal is-rounded is-demo" target="_blank" rel="noopener">
+                <a href="https://satsplatdiff.pages.dev/?left=satsplatdiff&amp;right=satsplatdiff&amp;ctx=google" class="button is-normal is-rounded is-demo" target="_blank" rel="noopener">
                   <span class="icon"><i class="fa-solid fa-cube"></i></span>
                   <span>Interactive 3D Viewer</span>
                 </a>
@@ -108,9 +117,15 @@
             </div>
 
             <figure class="hero-figure">
-              <img src="static/img/mosaic_jax164_167.jpg" width="2400" height="1753" alt="Oblique view of a SatSplatDiff reconstruction of downtown Jacksonville built from the adjacent DFC2019 tiles JAX-164, JAX-165 and JAX-167">
+              <div class="hero-3d" id="hero3d" data-src="https://satsplatdiff.pages.dev/?embed=1&amp;site=JAX_165&amp;left=satsplatdiff&amp;right=satsplatdiff&amp;ctx=google&amp;cam=-81.661454,30.325580,456,30,-35">
+                <img src="static/img/hero_3d_jax165.jpg" width="1240" height="775" alt="SatSplatDiff reconstruction of DFC2019 tile JAX-165 in downtown Jacksonville, shown in the 3D viewer">
+                <button type="button" class="hero-play" id="hero3dBtn">
+                  <span class="icon"><i class="fa-solid fa-cube"></i></span>
+                  <span>Explore in 3D</span>
+                </button>
+              </div>
               <figcaption class="caption">
-                Downtown Jacksonville reconstructed from multi-date satellite images only. Tiles JAX-164, JAX-165 and JAX-167 are reconstructed independently and merged along their shared boundaries.
+                SatSplatDiff reconstruction of JAX-165 in downtown Jacksonville from multi-date satellite images only, inside the orange outline. Google 3D Tiles outside it give context. Click to load the 3D view, then drag to rotate, right-drag to pan and scroll to zoom.
               </figcaption>
             </figure>
           </div>
@@ -292,10 +307,16 @@
   <section class="section hero is-light section-divider">
     <div class="container is-max-desktop">
       <h2 class="title is-3 has-text-centered">Adjacent Tiles</h2>
-      <figure class="result-figure">
+      <figure class="result-figure mosaic-figure">
+        <img src="static/img/mosaic_jax164_167.jpg" width="2400" height="1753" loading="lazy" alt="Merged SatSplatDiff reconstruction of the adjacent DFC2019 tiles JAX-164, JAX-165 and JAX-167 in downtown Jacksonville">
+        <figcaption class="caption">
+          Downtown Jacksonville. Tiles JAX-164, JAX-165 and JAX-167 are reconstructed independently and merged along their shared boundaries. Across these seams, the median height difference between neighbouring tiles is 0.48 m.
+        </figcaption>
+      </figure>
+      <figure class="result-figure mosaic-figure">
         <img src="static/img/mosaic_jax214_260.jpg" width="2400" height="908" loading="lazy" alt="Merged reconstruction of the adjacent tiles JAX-214 and JAX-260">
         <figcaption class="caption">
-          JAX-214 and JAX-260 reconstructed independently and merged. Across the JAX-164/165/167 seams, the median height difference between neighbouring tiles is 0.48 m.
+          JAX-214 and JAX-260 reconstructed independently and merged.
         </figcaption>
       </figure>
     </div>
@@ -305,9 +326,9 @@
     <div class="container is-max-desktop">
       <h2 class="title is-3 has-text-centered">Interactive 3D Viewer and Code</h2>
       <div class="content">
-        <p>The interactive viewer shows the reconstructions in 3D in the browser and compares SatSplat and SatSplatDiff on the same scenes. The code will be released in this repository.</p>
+        <p>The interactive viewer shows the SatSplatDiff reconstructions of the DFC2019 tiles in 3D in the browser. The code will be released in this repository.</p>
         <p class="has-text-centered">
-          <a href="https://satsplatdiff.pages.dev/?left=satsplat&amp;right=satsplatdiff&amp;ctx=google" target="_blank" rel="noopener">Open the interactive 3D viewer</a> &middot;
+          <a href="https://satsplatdiff.pages.dev/?left=satsplatdiff&amp;right=satsplatdiff&amp;ctx=google" target="_blank" rel="noopener">Open the interactive 3D viewer</a> &middot;
           <a href="https://github.com/GDAOSU/SatSplat" target="_blank" rel="noopener">SatSplat code</a>
         </p>
       </div>
@@ -345,6 +366,14 @@
   </footer>
 
   <script>
+    {
+      const hero = document.getElementById("hero3d");
+      hero.addEventListener("click", () => {
+        if (hero.querySelector("iframe")) return;
+        hero.innerHTML = `<iframe src="${hero.dataset.src}" title="SatSplatDiff 3D viewer" allow="fullscreen" loading="eager"></iframe>`;
+        hero.style.cursor = "auto";
+      });
+    }
     {
       const SITES = [["jax_068", "JAX-068"], ["jax_214", "JAX-214"], ["jax_260", "JAX-260"], ["oma_203", "OMA-203"], ["oma_212", "OMA-212"], ["oma_315", "OMA-315"], ["iarpa_001", "MVS3DM-001"], ["iarpa_002", "MVS3DM-002"], ["iarpa_003", "MVS3DM-003"]];
       const METHODS = [["google_earth", "Google Earth"], ["mip-splatting", "Mip-Splatting"], ["eogs", "EOGS"], ["satsplat", "SatSplat"], ["skyfall-gs", "Skyfall-GS"], ["ours", "SatSplatDiff"]];
